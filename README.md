@@ -1,4 +1,4 @@
-# Office OT Tracker (Vite + React)
+# Office  Tracker (Vite + React)
 
 Phase 1: the app now runs on Vite + React. The original application code is
 unchanged (`public/app-legacy.js`) and the original styles are unchanged
