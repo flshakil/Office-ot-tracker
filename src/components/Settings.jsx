@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import GoogleG from './GoogleG.jsx';
 import Icon from './Icon.jsx';
 import { DAYS, DEF, emptyState } from '../lib/defaults.js';
 import { normalize } from '../lib/storage.js';
@@ -6,11 +7,11 @@ import { today } from '../lib/core.js';
 import { checkLock, makeLock } from '../lib/lock.js';
 
 const num = (v) => (v === '' || v == null ? NaN : Number(v));
-const PILLS = [['sec_prof', 'Profile'], ['sec_sal', 'Salary'], ['sec_hrs', 'Office hours'], ['sec_wk', 'Weekly holiday'], ['sec_late', 'Late Arrival'], ['sec_lv', 'Leave Quota'], ['sec_bk', 'Backup'], ['sec_del', 'Danger zone']];
+const PILLS = [['sec_prof', 'Profile'], ['sec_sal', 'Salary'], ['sec_hrs', 'Office hours'], ['sec_wk', 'Weekly holiday'], ['sec_late', 'Late Arrival'], ['sec_lv', 'Leave Quota'], ['sec_dua', 'Dua Popup'], ['sec_bk', 'Backup'], ['sec_del', 'Danger zone']];
 const LATE = [['offset', 'Offset against OT', 'Late Arrival time is taken off your total OT at month end (never below 0). Salary is not reduced.'], ['deduct', 'Deduct from salary', 'Late Arrival time × hourly OT rate is subtracted from your estimated salary.'], ['none', 'Ignore', 'Late Arrival is only shown. Nothing changes.']];
 const MAX_BACKUP = 5 * 1024 * 1024;
 
-export default function Settings({ S, dispatch, Msg, flash, money, openQr, openId, openDua, openMasnoon }) {
+export default function Settings({ S, dispatch, Msg, flash, money, openQr, openId, openBlood, openPay, openOnb, logoutGmail, openDua, openMasnoon }) {
   const set = S.set;
   const [D, setD] = useState(() => ({ ...set }));
   const [peek, setPeek] = useState(false), [saved, setSaved] = useState(false), [sec, setSec] = useState('sec_prof'), [del, setDel] = useState('');
@@ -21,7 +22,26 @@ export default function Settings({ S, dispatch, Msg, flash, money, openQr, openI
   const dirty = ['salary', 'start', 'end', 'std', 'rh', 'weekly', 'policy', 'late', 'name', 'lvQuota', 'otGoal', 'payday'].some((k) => String(D[k] ?? '') !== String(set[k] ?? ''));
   const a = parseFloat(D.salary), h = parseFloat(D.rh);
 
-  const jump = (id) => { setSec(id); const el = document.getElementById(id); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 1100); } };
+  // Highlights the pill of the section being read, and keeps that pill visible in the bar (same rules as the original app).
+  const barRef = useRef(null), secRef = useRef('sec_prof'), secLock = useRef(0);
+  const syncPill = (id) => {
+    secRef.current = id; setSec(id);
+    const bar = barRef.current, b = bar && bar.querySelector('[data-sec="' + id + '"]');
+    if (b && bar.clientWidth > 0 && bar.scrollTo) bar.scrollTo({ left: Math.max(0, b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2), behavior: 'smooth' });
+  };
+  useEffect(() => {
+    const onScroll = () => {
+      if (Date.now() < secLock.current) return;
+      const ids = PILLS.map((p) => p[0]), topEl = document.querySelector('.set-top'), off = (topEl ? topEl.getBoundingClientRect().bottom : 120) + 28;
+      let hit = ids[0];
+      if (window.innerHeight + (window.scrollY || 0) >= (document.documentElement.scrollHeight || 0) - 20) hit = ids[ids.length - 1];
+      else ids.forEach((id) => { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top <= off) hit = id; });
+      if (hit !== secRef.current) syncPill(hit);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  const jump = (id) => { secLock.current = Date.now() + 750; syncPill(id); const el = document.getElementById(id); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 1100); } };
 
   const saveSet = () => {
     const sal = num(D.salary === '' ? 0 : D.salary), std = num(D.std), rh = num(D.rh);
@@ -78,7 +98,7 @@ export default function Settings({ S, dispatch, Msg, flash, money, openQr, openI
             : saved ? <button className="svb just" onClick={saveSet}>✓ Save successfully</button>
             : <button className="svb saved" onClick={saveSet}>✓ Save</button>}
         </div>
-        <div className="qjp" id="qjp">{PILLS.map(([id, l]) => <button key={id} data-sec={id} className={sec === id ? 'on' : ''} onClick={() => jump(id)}>{l}</button>)}</div>
+        <div className="qjp" id="qjp" ref={barRef}>{PILLS.map(([id, l]) => <button key={id} data-sec={id} className={sec === id ? 'on' : ''} onClick={() => jump(id)}>{l}</button>)}</div>
       </div>
       {Msg}
       <div className="set-pref">
@@ -96,8 +116,12 @@ export default function Settings({ S, dispatch, Msg, flash, money, openQr, openI
       <div id="sec_prof" className="card set-sec"><h3><Icon n="user" /> Profile</h3>
         <label>Your name</label>
         <input maxLength={40} placeholder="Your name" autoComplete="name" value={D.name || ''} onChange={ch('name')} />
-        <p className="note" style={{ margin: '6px 0 0' }}>Shown on your reports.</p>
+        <p className="note" style={{ margin: '6px 0 0' }}>Shown on your reports. When you sign in with Gmail later, your name will fill in automatically and you can still edit it.</p>
+        {set.gmail
+          ? <div className="g-acc"><span>✓ <b>{set.gmail}</b></span><button type="button" className="g-out" onClick={logoutGmail}>Logout</button></div>
+          : <button type="button" className="g-btn" style={{ minHeight: 38, padding: '7px 12px', fontSize: 13, marginTop: 10 }} onClick={openOnb}><span className="g-ic"><GoogleG /></span><span>Login with Gmail</span></button>}
         <div className="prof-acts"><button type="button" className="prof-btn" onClick={openQr}>QR Info Card</button><button type="button" className="prof-btn" onClick={openId}>Office ID Card</button></div>
+        <div className="prof-acts" style={{ marginTop: 8 }}><button type="button" className="prof-btn" onClick={openBlood}>🩸 Blood Log ({D.idBlood || 'AB+'})</button><button type="button" className="prof-btn" onClick={openPay}>💳 Payment QR</button></div>
       </div>
 
       <div id="sec_sal" className="card set-sec"><h3><Icon n="wallet" /> Salary</h3>

@@ -18,7 +18,7 @@ const Key = ({ i, l, v, c, onClick, sub }) => (
   </div>
 );
 
-export default function Dashboard({ S, dispatch, go, money, api, Msg, openExp, openRep, openBadge, openSlip }) {
+export default function Dashboard({ S, dispatch, go, money, api, Msg, openExp, openRep, openBadge, openSlip, openDua }) {
   const set = S.set, TODAY = today(set), cur = TODAY.slice(0, 7);
   const [dashYM, setDashYM] = useState('');
   const [dashAll, setDashAll] = useState(false);
@@ -64,7 +64,7 @@ export default function Dashboard({ S, dispatch, go, money, api, Msg, openExp, o
           <b style={{ fontSize: 21, margin: 0 }}><span>{greet(nowT(set).slice(0, 2))}{set.name ? ', ' + set.name : ''}</span></b>
           <div className="hero-acts np">
             <button className="calc-btn" onClick={() => setCalcOpen(true)}>Calc</button>
-            <button className="dua-btn">✦ দোয়া</button>
+            <button className="dua-btn" onClick={openDua}>✦ দোয়া</button>
           </div>
         </div>
         <small>{isCur ? DAYS[dow(TODAY)] + ' · ' + TODAY : ym < cur ? 'Past month details' : 'Upcoming month'}</small>
