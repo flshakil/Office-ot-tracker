@@ -3089,6 +3089,7 @@ S.set.hideSal=true;locked=!!S.lock;render();drawLock();drawDua();
 var _onVis=function(){if(document.hidden){hidAt=Date.now()}else if(S.lock&&hidAt&&Date.now()-hidAt>30000){locked=true;pinIn='';lkMsg='';drawLock()}};
 document.addEventListener('visibilitychange',_onVis);
 
+  (window as unknown as Record<string, unknown>).$ = $;
   (window as unknown as Record<string, unknown>).K = K;
   (window as unknown as Record<string, unknown>).M = M;
   (window as unknown as Record<string, unknown>).activePayNo = activePayNo;
