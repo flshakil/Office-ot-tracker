@@ -39,6 +39,7 @@ export default function App() {
   const delT = useRef(0);
   const [locked, setLocked] = useState(() => !!S.lock);
   const [prn, setPrn] = useState('');
+  const [forceOnb, setForceOnb] = useState(false);
   const [imp, setImp] = useState(IMP0);
   const [lv, setLv] = useState({ y: '', sel: 'y' });
   const [dua, setDua] = useState({ done: false, step: 1, manual: false });
@@ -100,8 +101,9 @@ export default function App() {
     },
   }), [flash, run, lastDel]);
 
-  const needOnb = !S.set.onb && !(S.set.name && S.set.salary > 0);
-  useEffect(() => { if (!S.set.onb && S.set.name && S.set.salary > 0) dispatch({ type: 'set', v: { onb: 'done' } }); }, [S.set.onb, S.set.name, S.set.salary]);
+  // forceOnb: the welcome screen was opened on purpose from Settings (Login with Gmail / Logout)
+  const needOnb = forceOnb || (!S.set.onb && !(S.set.name && S.set.salary > 0));
+  useEffect(() => { if (!forceOnb && !S.set.onb && S.set.name && S.set.salary > 0) dispatch({ type: 'set', v: { onb: 'done' } }); }, [forceOnb, S.set.onb, S.set.name, S.set.salary]);
   if (locked && S.lock) {
     return <LockScreen lock={S.lock} onUnlock={(up) => { if (up) dispatch({ type: 'patch', v: { lock: up } }); setLocked(false); }}
       onForgot={() => { if (window.confirm('Forgot PIN? This deletes ALL data stored in this browser and removes the lock. Continue?')) { dispatch({ type: 'patch', v: emptyState() }); setLocked(false); } }} />;
@@ -110,7 +112,7 @@ export default function App() {
     return <Onboarding S={S}
       setGmail={(em, nm) => dispatch({ type: 'set', v: { gmail: em, name: nm, qrEmail: S.set.qrEmail || em } })}
       logoutGmail={() => dispatch({ type: 'set', v: { gmail: '', onb: '' } })}
-      finish={(n, sal, full, em) => { dispatch({ type: 'set', v: { ...(n ? { name: n.slice(0, 40) } : {}), ...(sal > 0 ? { salary: sal } : {}), onb: full ? 'done' : 'skipped', ...(em ? { gmail: em } : {}) } }); setCalYM(TODAY.slice(0, 7)); setView('dash'); }} />;
+      finish={(n, sal, full, em) => { dispatch({ type: 'set', v: { ...(n ? { name: n.slice(0, 40) } : {}), ...(sal > 0 ? { salary: sal } : {}), onb: full ? 'done' : 'skipped', ...(em ? { gmail: em } : {}) } }); setCalYM(TODAY.slice(0, 7)); setView('dash'); setForceOnb(false); }} />;
   }
 
   const showDua = !dua.done && (dua.manual || (S.set.duaMode !== 'off' && !(S.set.duaMode === 'daily' && S.set.duaDay === TODAY)));
@@ -121,10 +123,10 @@ export default function App() {
       <div className="bg-bbl np" aria-hidden="true" dangerouslySetInnerHTML={{ __html: BUBBLES_HTML }} />
       <TzBar set={S.set} openNmz={() => setOv({ ...ov, nmz: true })} />
       <main id="app">
-        {view === 'dash' && <Dashboard S={S} dispatch={dispatch} go={go} money={money} api={api} Msg={Msg} openSlip={(ym) => { setCalYM(ym); setPrn('ps'); }} openBadge={(ym) => setOv({ ...ov, badge: ym })} openRep={(ym) => { setCalYM(ym); go('rep', 'keep'); }} openExp={(ym) => { setWallet({ tab: 'exp', expYM: ym, loanOpen: null, payEditId: null }); go('money'); }} />}
+        {view === 'dash' && <Dashboard S={S} dispatch={dispatch} go={go} money={money} api={api} Msg={Msg} openDua={() => setDua({ done: false, step: 1, manual: true })} openSlip={(ym) => { setCalYM(ym); setPrn('ps'); }} openBadge={(ym) => setOv({ ...ov, badge: ym })} openRep={(ym) => { setCalYM(ym); go('rep', 'keep'); }} openExp={(ym) => { setWallet({ tab: 'exp', expYM: ym, loanOpen: null, payEditId: null }); go('money'); }} />}
         {view === 'att' && <Attendance S={S} api={api} Msg={Msg} imp={imp} setImp={setImp} onApplied={(r) => { setCalYM(r.month); setEditDate(r.month === TODAY.slice(0, 7) ? TODAY : r.month + '-01'); }} editDate={editDate} setEditDate={(d) => { setEditDate(d); setCalYM(d.slice(0, 7)); }} calYM={calYM} attMonth={attMonth} attMode={attMode} setAttMode={setAttMode} />}
         {view === 'cal' && <Calendar S={S} api={api} Msg={Msg} go={go} money={money} calYM={calYM} setCalYM={setCalYM} />}
-        {view === 'set' && <Settings S={S} dispatch={dispatch} Msg={Msg} flash={flash} money={money} openQr={() => setOv({ ...ov, qr: true })} openDua={() => setDua({ done: false, step: 1, manual: true })} openMasnoon={() => setOv({ ...ov, mas: true })} openId={() => setOv({ ...ov, id: true })} />}
+        {view === 'set' && <Settings S={S} dispatch={dispatch} Msg={Msg} flash={flash} money={money} openBlood={() => setOv({ ...ov, blood: true })} openPay={() => setOv({ ...ov, pay: true })} openOnb={() => { dispatch({ type: 'set', v: { onb: '' } }); setForceOnb(true); }} logoutGmail={() => { dispatch({ type: 'set', v: { gmail: '', onb: '' } }); setForceOnb(true); flash(['ok', 'Logged out.']); }} openQr={() => setOv({ ...ov, qr: true })} openDua={() => setDua({ done: false, step: 1, manual: true })} openMasnoon={() => setOv({ ...ov, mas: true })} openId={() => setOv({ ...ov, id: true })} />}
         {view === 'money' && <Wallet S={S} dispatch={dispatch} api={api} Msg={Msg} money={money} wallet={wallet} setWallet={setWallet} openPrint={setPrn} openPay={() => setOv({ ...ov, pay: true })} />}
         {view === 'rep' && <Reports S={S} dispatch={dispatch} api={api} Msg={Msg} go={go} money={money} calYM={calYM} setCalYM={setCalYM} openPrint={setPrn} openLvPrint={(y, sel) => { setLv({ y, sel }); setPrn('lv'); }} />}
         {!['dash', 'att', 'cal', 'set', 'rep', 'money'].includes(view) && <div className="card note">This screen is not converted yet.</div>}
@@ -132,14 +134,14 @@ export default function App() {
       {ov.nmz && <NamazOverlay S={S} dispatch={dispatch} close={() => setOv({ ...ov, nmz: false })} openMasnoon={() => setOv({ ...ov, nmz: false, mas: true })} />}
       {ov.badge && <BadgeOverlay S={S} ym={ov.badge} flash={flash} close={() => setOv({ ...ov, badge: '' })} />}
       {ov.id && <IdCardOverlay S={S} dispatch={dispatch} flash={flash} close={() => setOv({ ...ov, id: false })} openBlood={() => setOv({ ...ov, id: false, blood: true })} />}
-      {showDua && <MorningDua step={dua.step} setStep={(n) => setDua({ ...dua, step: n })} flash={flash} toLibrary={() => { setDua({ ...dua, done: true, manual: false }); setOv({ ...ov, mas: true }); }} finish={() => { setDua({ done: true, step: 1, manual: false }); if (S.set.duaMode === 'daily') dispatch({ type: 'set', v: { duaDay: TODAY } }); go('dash'); }} />}
+      {showDua && <MorningDua step={dua.step} setStep={(n) => setDua({ ...dua, step: n })} toLibrary={() => { setDua({ ...dua, done: true, manual: false }); setOv({ ...ov, mas: true }); }} finish={() => { setDua({ done: true, step: 1, manual: false }); if (S.set.duaMode === 'daily') dispatch({ type: 'set', v: { duaDay: TODAY } }); go('dash'); }} />}
       {prn === 'pv' && <ReportPrint S={S} ym={calYM} setYM={setCalYM} close={() => setPrn('')} />}
       {prn === 'ps' && <SalarySlip S={S} ym={calYM} setYM={setCalYM} close={() => setPrn('')} />}
       {(prn === 'expm' || prn === 'expy') && <ExpensePrint S={S} isY={prn === 'expy'} wallet={wallet} setWallet={setWallet} close={() => setPrn('')} />}
       {prn === 'ln' && <LoanPrint S={S} wallet={wallet} setWallet={setWallet} close={() => setPrn('')} />}
       {prn === 'lv' && <LeavePrint S={S} y={lv.y} sel={lv.sel} setSel={(sel) => setLv({ ...lv, sel })} close={() => setPrn('')} />}
       {prn === 'share' && <ShareReport S={S} ym={calYM} flash={flash} Msg={Msg} close={() => setPrn('')} />}
-      {ov.mas && <MasnoonLibrary flash={flash} close={() => setOv({ ...ov, mas: false })} />}
+      {ov.mas && <MasnoonLibrary close={() => setOv({ ...ov, mas: false })} />}
       {ov.pay && <PayOverlay S={S} dispatch={dispatch} flash={flash} Msg={Msg} close={() => setOv({ ...ov, pay: false })} />}
       {ov.qr && <QrOverlay S={S} dispatch={dispatch} flash={flash} close={() => setOv({ ...ov, qr: false })} />}
       {ov.blood && <BloodOverlay S={S} api={api} Msg={Msg} close={() => setOv({ ...ov, blood: false })} />}
